@@ -1,10 +1,36 @@
+# Entornos virtuales
 .venv/
 venv/
+env/
+ENV/
+
+# Variables de entorno (nunca subir secretos)
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Credenciales de Firebase / Google Cloud
+*firebase-adminsdk*.json
+serviceAccount*.json
+
+# Python
 __pycache__/
+*.py[cod]
 *.pyc
+
+# Base de datos local y archivos estáticos compilados
+*.sqlite3
 db.sqlite3
 staticfiles/
-.env
+
+# Frontend (Node / Vite)
+node_modules/
+dist/
+
+# Sistema y editores
 .DS_Store
 .vscode/
 .idea/
