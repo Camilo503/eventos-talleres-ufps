@@ -8,8 +8,34 @@ import os
 from pathlib import Path
 
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
+from django.core.management.utils import get_random_secret_key
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def _cargar_env_local(ruta_env: Path) -> None:
+    """Carga variables desde .env en local sin sobrescribir variables reales del entorno."""
+    if not ruta_env.is_file():
+        return
+    for linea in ruta_env.read_text(encoding="utf-8").splitlines():
+        linea = linea.strip()
+        if not linea or linea.startswith("#") or "=" not in linea:
+            continue
+        clave, valor = linea.split("=", 1)
+        clave = clave.strip()
+        valor = valor.strip().strip('"').strip("'")
+        if clave and valor:
+            os.environ.setdefault(clave, valor)
+
+
+def _lista_env(nombre: str) -> list[str]:
+    """Convierte una variable separada por comas en una lista limpia."""
+    valor = os.environ.get(nombre, "")
+    return [item.strip() for item in valor.split(",") if item.strip()]
+
+
+_cargar_env_local(BASE_DIR / ".env")
 
 # ----------------------------------------------------------------------
 # Entorno
@@ -17,14 +43,21 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 EN_RENDER = "RENDER" in os.environ          # Render define esta variable
 EN_CODESPACES = "CODESPACES" in os.environ  # GitHub Codespaces también
 
-SECRET_KEY = os.environ.get(
-    "SECRET_KEY",
-    "solo-para-desarrollo-cambiala-en-render",
-)
-DEBUG = os.environ.get("DEBUG", "False" if EN_RENDER else "True") == "True"
+DEBUG = os.environ.get("DEBUG", "False").strip().lower() in ("true", "1", "yes")
 
-ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
-CSRF_TRUSTED_ORIGINS = []
+SECRET_KEY = os.environ.get("SECRET_KEY", "").strip()
+if not SECRET_KEY:
+    if DEBUG:
+        # En desarrollo local permite arrancar si aún no se definió SECRET_KEY
+        SECRET_KEY = get_random_secret_key()
+    else:
+        raise ImproperlyConfigured("Falta la variable de entorno SECRET_KEY en producción.")
+
+ALLOWED_HOSTS = ["localhost", "127.0.0.1"] + [
+    h for h in _lista_env("ALLOWED_HOSTS") if h not in ("localhost", "127.0.0.1")
+]
+CSRF_TRUSTED_ORIGINS = _lista_env("CSRF_TRUSTED_ORIGINS")
+CORS_ALLOWED_ORIGINS = _lista_env("CORS_ALLOWED_ORIGINS")
 
 # Render: el dominio público llega en RENDER_EXTERNAL_HOSTNAME
 render_host = os.environ.get("RENDER_EXTERNAL_HOSTNAME")
@@ -56,6 +89,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     # Terceros
+    "corsheaders",
     "rest_framework",
     "django_filters",
     "drf_spectacular",
@@ -64,6 +98,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -97,12 +132,19 @@ WSGI_APPLICATION = "config.wsgi.application"
 # Sin DATABASE_URL usa SQLite (tu Codespace). En Render, DATABASE_URL
 # apunta a la base Postgres.
 # ----------------------------------------------------------------------
-DATABASES = {
-    "default": dj_database_url.config(
-        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
-        conn_max_age=600,
-    )
-}
+if os.environ.get("DATABASE_URL", "").strip():
+    DATABASES = {
+        "default": dj_database_url.config(
+            conn_max_age=600,
+        )
+    }
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
+    }
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

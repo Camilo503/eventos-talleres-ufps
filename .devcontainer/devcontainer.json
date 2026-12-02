@@ -1,7 +1,7 @@
 {
   "name": "API con Django REST Framework",
   "image": "mcr.microsoft.com/devcontainers/python:3.13",
-  "postCreateCommand": "pip install -r requirements.txt && python manage.py migrate",
+  "postCreateCommand": "pip install -r backend/requirements.txt && DEBUG=True python backend/manage.py migrate",
   "forwardPorts": [8000],
   "portsAttributes": {
     "8000": { "label": "Django", "onAutoForward": "notify" }
