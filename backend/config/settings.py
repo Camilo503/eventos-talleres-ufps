@@ -94,6 +94,7 @@ INSTALLED_APPS = [
     "django_filters",
     "drf_spectacular",
     # Tus apps: agrégalas aquí
+    "eventos",
 ]
 
 MIDDLEWARE = [
