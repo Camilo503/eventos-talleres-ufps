@@ -147,7 +147,7 @@ Requiere encabezado `Authorization: Bearer <idToken>` (sin token o con token inv
 
 ### `GET /api/eventos/{id}/inscritos/`
 
-Devuelve un arreglo JSON **sin paginar** ordenado por `fecha_inscripcion` ascendente con los datos de cada asistente inscrito y el ID de su inscripción (necesario para el botón de marcar asistencia en el frontend):
+Devuelve un arreglo JSON **sin paginar** ordenado por `fecha_inscripcion` ascendente con los datos de cada asistente inscrito, el ID de su inscripción (`inscripcion_id`), si asistió (`asistio`), la fecha de inscripción (`fecha_inscripcion`) y quién creó la inscripción (`creado_por`, entero o `null`):
 
 ```json
 [
@@ -158,11 +158,13 @@ Devuelve un arreglo JSON **sin paginar** ordenado por `fecha_inscripcion` ascend
     "programa": "Ingeniería de Sistemas",
     "inscripcion_id": 10,
     "asistio": false,
-    "fecha_inscripcion": "2026-12-02T21:40:00-05:00"
+    "fecha_inscripcion": "2026-12-02T21:40:00-05:00",
+    "creado_por": 3
   }
 ]
 ```
 
+- `creado_por` es el `id` del usuario de Django; compáralo con el `id` de `GET /api/yo/` para decidir si ofrecer Marcar asistencia.
 - Si el evento no existe: `404 Not Found`.
 
 ### `POST /api/inscripciones/{id}/marcar-asistencia/`
