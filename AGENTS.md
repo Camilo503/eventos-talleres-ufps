@@ -35,5 +35,15 @@ python backend/herramientas/verificar.py <URL_PUBLICA> --repo .
 - **Verificación:** no reportar que algo funciona sin ejecutarlo (`runserver`, `curl`, pruebas automatizadas).
 
 ## Seguridad
-
-Pendiente: el equipo escribe aquí las reglas de seguridad vistas en clase
+Criterios de la clase (Autenticación y permisos) aplicados a este proyecto:
+- 401 = no sé quién eres (sin token, token alterado o vencido). 403 = sé quién eres y no puedes. Nunca mezclarlos.
+- Token alterado o vencido responde 401 aunque la lectura sea pública. Sin header Authorization, la petición es anónima.
+- La clase de autenticación define authenticate_header ("Bearer") para que el anónimo reciba 401 y no 403.
+- Se verifica el token de Firebase de verdad: firma con los certificados públicos de Google, exp, aud (ID del proyecto), iss y sub no vacío. Se rechaza email_verified en falso.
+- El usuario se identifica por el uid de Firebase, no por el correo. Se crea con contraseña inutilizable, sin is_staff ni is_superuser.
+- creado_por lo asigna el servidor con request.user; nada que mande el cliente lo cambia.
+- Solo el creador edita, borra o ejecuta acciones POST (permiso por objeto). Registros sin creador: nadie por la API.
+- Lecturas públicas, escrituras con sesión. Ocultar botones en el frontend no sustituye ninguna regla de la API.
+- Sin secretos en el repo ni en el historial: SECRET_KEY, DATABASE_URL y contraseña del superusuario van en variables de entorno; .env.example sin valores.
+- Producción con DEBUG apagado, HTTPS y cookies del admin con Secure. No registrar tokens en logs ni en errores.
+- OWASP de la clase: A01 Control de acceso, A02 Mala configuración, A04 Criptografía, A07 Fallos de autenticación.
