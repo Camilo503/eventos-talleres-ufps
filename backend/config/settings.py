@@ -78,6 +78,15 @@ if codespace and dominio_cs:
 if EN_RENDER or EN_CODESPACES:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
+if EN_RENDER:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+
+# ----------------------------------------------------------------------
+# Autenticación externa (Firebase)
+# ----------------------------------------------------------------------
+FIREBASE_PROJECT_ID = os.environ.get("FIREBASE_PROJECT_ID", "").strip()
+
 # ----------------------------------------------------------------------
 # Aplicaciones
 # ----------------------------------------------------------------------
@@ -182,6 +191,9 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # filtros por defecto...). El esquema ya está configurado para Swagger.
 # ----------------------------------------------------------------------
 REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "eventos.authentication.FirebaseAuthentication",
+    ],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 10,

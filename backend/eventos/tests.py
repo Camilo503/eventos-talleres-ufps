@@ -1,12 +1,16 @@
 import json
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.db.models import Count
+from django.test import override_settings
 from django.utils import timezone
 from rest_framework import generics, status
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
 from rest_framework.test import APIRequestFactory, APITestCase
+from rest_framework.views import APIView
 
 from .models import Asistente, Evento, Inscripcion
 from .serializers import AsistenteSerializer, EventoSerializer, InscripcionSerializer
@@ -281,4 +285,124 @@ class AccionesYBorradoProtegidoTests(APITestCase):
             HTTP_HOST="localhost",
         )
         self.assertEqual(resp_ok.status_code, status.HTTP_204_NO_CONTENT)
+
+
+class _VistaProtegidaPrueba(APIView):
+    """Vista mínima protegida para validar 401 y creación de usuario en Fase 2."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        return Response(
+            {"id": request.user.id, "username": request.user.username},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+@override_settings(FIREBASE_PROJECT_ID="eventos-talleres-ufps-956eb")
+class AutenticacionFirebaseTests(APITestCase):
+    """Pruebas de FirebaseAuthentication con mock de verificación de token."""
+
+    def setUp(self):
+        self.factory = APIRequestFactory()
+        self.vista_protegida = _VistaProtegidaPrueba.as_view()
+
+    def _claims_validos(self, uid="uid-camila-123", correo="camila@ufps.edu.co"):
+        return {
+            "sub": uid,
+            "aud": "eventos-talleres-ufps-956eb",
+            "iss": "https://securetoken.google.com/eventos-talleres-ufps-956eb",
+            "email": correo,
+            "email_verified": True,
+            "name": "Camila Torres",
+        }
+
+    def test_post_sin_token_responde_401_no_403(self):
+        req = self.factory.post("/api/protegido/", {}, format="json")
+        resp = self.vista_protegida(req)
+        self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(resp.get("WWW-Authenticate"), "Bearer")
+
+    @patch("eventos.authentication.id_token.verify_firebase_token")
+    def test_token_alterado_o_vencido_responde_401(self, mock_verify):
+        mock_verify.side_effect = ValueError("Token inválido")
+        resp = self.client.get(
+            "/api/eventos/",
+            HTTP_AUTHORIZATION="Bearer token-alterado",
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_encabezado_autorizacion_malformado_responde_401(self):
+        resp = self.client.get(
+            "/api/eventos/",
+            HTTP_AUTHORIZATION="Token no-es-bearer",
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    @patch("eventos.authentication.id_token.verify_firebase_token")
+    def test_correo_no_verificado_responde_401(self, mock_verify):
+        claims = self._claims_validos(uid="uid-sin-verificar")
+        claims["email_verified"] = False
+        mock_verify.return_value = claims
+
+        req = self.factory.post(
+            "/api/protegido/",
+            {},
+            format="json",
+            HTTP_AUTHORIZATION="Bearer token-no-verificado",
+        )
+        resp = self.vista_protegida(req)
+        self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertFalse(User.objects.filter(username="uid-sin-verificar").exists())
+
+    @patch("eventos.authentication.id_token.verify_firebase_token")
+    def test_token_valido_crea_usuario_por_uid_y_reutiliza_en_segunda_peticion(
+        self, mock_verify
+    ):
+        # Aunque exista un admin con el mismo correo, no debe suplantarlo
+        User.objects.create_superuser(
+            username="admin_real",
+            email="camila@ufps.edu.co",
+            password="ClaveSeguraAdmin123!",
+        )
+        mock_verify.return_value = self._claims_validos()
+
+        req_1 = self.factory.post(
+            "/api/protegido/",
+            {},
+            format="json",
+            HTTP_AUTHORIZATION="Bearer token-valido",
+        )
+        resp_1 = self.vista_protegida(req_1)
+        self.assertEqual(resp_1.status_code, status.HTTP_201_CREATED)
+
+        usuario = User.objects.get(username="uid-camila-123")
+        self.assertEqual(resp_1.data["id"], usuario.id)
+        self.assertEqual(usuario.email, "camila@ufps.edu.co")
+        self.assertEqual(usuario.first_name, "Camila")
+        self.assertEqual(usuario.last_name, "Torres")
+        self.assertFalse(usuario.has_usable_password())
+        self.assertFalse(usuario.is_staff)
+        self.assertFalse(usuario.is_superuser)
+
+        req_2 = self.factory.post(
+            "/api/protegido/",
+            {},
+            format="json",
+            HTTP_AUTHORIZATION="Bearer token-valido",
+        )
+        resp_2 = self.vista_protegida(req_2)
+        self.assertEqual(resp_2.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(resp_2.data["id"], usuario.id)
+        self.assertEqual(User.objects.filter(username="uid-camila-123").count(), 1)
+
+    def test_esquema_openapi_incluye_bearer_auth(self):
+        resp = self.client.get("/api/schema/?format=json", HTTP_HOST="localhost")
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        esquemas = resp.json().get("components", {}).get("securitySchemes", {})
+        self.assertIn("BearerAuth", esquemas)
+        self.assertEqual(esquemas["BearerAuth"]["scheme"], "bearer")
+
 
