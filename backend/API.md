@@ -127,6 +127,22 @@ Métodos: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`.
 
 ---
 
+### 4. Usuario autenticado — `GET /api/yo/`
+
+Requiere encabezado `Authorization: Bearer <idToken>` (sin token o con token inválido responde `401`). Devuelve el perfil básico del usuario de Django asociado al token:
+
+```json
+{
+  "id": 3,
+  "nombre": "Camila Andrea Torres",
+  "correo": "camila.torres@ufps.edu.co"
+}
+```
+
+- El campo `id` coincide con el valor de `creado_por` en eventos, asistentes e inscripciones para que el frontend identifique los registros propios.
+
+---
+
 ## Acciones personalizadas
 
 ### `GET /api/eventos/{id}/inscritos/`
