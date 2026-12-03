@@ -9,7 +9,7 @@ Se construye una API REST en Django REST Framework (`backend/`) consumida por un
 ## Estructura de carpetas
 
 - `backend/`: código fuente del backend en Django (`config/`, `manage.py`, `requirements.txt`, `build.sh`, `.env.example`, `herramientas/` con `verificar.py` y `cargar_datos.py`, y la app `eventos/`).
-- `frontend/`: reservado para el Estudiante 3 (no crear ni modificar desde el trabajo del backend).
+- `frontend/`: aplicación web en React + Vite (Estudiante 3): `src/`, `vercel.json`, `.env.example`, `package.json`.
 - `evidencias/` y `colecciones/`: entregables gestionados por el Estudiante 2.
 - `render.yaml`: blueprint de Render en la raíz del repositorio con `rootDir: backend`.
 
@@ -20,6 +20,11 @@ cd backend && python manage.py runserver
 cd backend && python manage.py migrate
 cd backend && python manage.py test
 python backend/herramientas/verificar.py <URL_PUBLICA> --repo .
+
+# Frontend
+cd frontend && npm install
+cd frontend && npm run dev
+cd frontend && npm run build
 ```
 
 ## Convenciones de trabajo
@@ -32,7 +37,8 @@ python backend/herramientas/verificar.py <URL_PUBLICA> --repo .
   - Estudiante 2: verificación de tokens Firebase, permisos, respuestas 401/403, asignación de `creado_por`, `/api/yo/`, `DECISIONES.md`, `evidencias/` y `colecciones/`.
   - Estudiante 3: `frontend/`.
 - **Estilo del código:** mensajes de error y respuestas de la API en español; serializadores con `fields` explícitos (nunca `"__all__"`); código simple, legible y con comentarios breves en español cuando la lógica no sea obvia.
-- **Verificación:** no reportar que algo funciona sin ejecutarlo (`runserver`, `curl`, pruebas automatizadas).
+- **Verificación:** no reportar que algo funciona sin ejecutarlo (`runserver`, `curl`, pruebas automatizadas, `npm run build`).
+- **Diseño del frontend:** tipografía `Inter` (con respaldo del sistema), color de acento rojo institucional UFPS (`#B91C1C`) sobre fondo claro (`#F8FAFC`) y grises neutros, diseño responsivo y foco visible en controles interactivos.
 
 ## Seguridad
 
