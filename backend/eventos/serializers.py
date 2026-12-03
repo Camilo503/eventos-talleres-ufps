@@ -124,3 +124,16 @@ class InscripcionSerializer(serializers.ModelSerializer):
             )
 
         return attrs
+
+
+class InscritoEventoSerializer(serializers.Serializer):
+    """Serializador de lectura para los asistentes inscritos en un evento."""
+
+    id = serializers.IntegerField(source="asistente.id", read_only=True)
+    nombre = serializers.CharField(source="asistente.nombre", read_only=True)
+    correo = serializers.EmailField(source="asistente.correo", read_only=True)
+    programa = serializers.CharField(source="asistente.programa", read_only=True)
+    inscripcion_id = serializers.IntegerField(source="id", read_only=True)
+    asistio = serializers.BooleanField(read_only=True)
+    fecha_inscripcion = serializers.DateTimeField(read_only=True)
+

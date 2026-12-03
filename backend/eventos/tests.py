@@ -187,3 +187,98 @@ class ValidacionesSerializadoresTests(APITestCase):
         self.assertEqual(data["cupos_disponibles"], 2)
         self.assertEqual(data["creado_por"], usuario.id)
         self.assertEqual(data["creado_por_nombre"], "Carlos Rojas")
+
+
+class AccionesYBorradoProtegidoTests(APITestCase):
+    """Pruebas de inscritos, marcar-asistencia y borrado protegido (409)."""
+
+    def setUp(self):
+        ahora = timezone.now()
+        self.evento = Evento.objects.create(
+            nombre="Taller de APIs",
+            descripcion="DRF y Swagger",
+            fecha=ahora + timedelta(days=5),
+            lugar="Auditorio UFPS",
+            cupo=5,
+        )
+        self.asistente_1 = Asistente.objects.create(
+            nombre="Laura Díaz",
+            correo="laura@ufps.edu.co",
+            programa="Ingeniería de Sistemas",
+        )
+        self.asistente_2 = Asistente.objects.create(
+            nombre="Pedro Mora",
+            correo="pedro@ufps.edu.co",
+            programa="Ingeniería Industrial",
+        )
+        self.inscripcion_1 = Inscripcion.objects.create(
+            evento=self.evento,
+            asistente=self.asistente_1,
+        )
+        self.inscripcion_2 = Inscripcion.objects.create(
+            evento=self.evento,
+            asistente=self.asistente_2,
+        )
+
+    def test_listar_inscritos_evento_sin_paginar_y_ordenado(self):
+        resp = self.client.get(
+            f"/api/eventos/{self.evento.id}/inscritos/",
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertIsInstance(resp.data, list)
+        self.assertEqual(len(resp.data), 2)
+        self.assertEqual(resp.data[0]["id"], self.asistente_1.id)
+        self.assertEqual(resp.data[0]["inscripcion_id"], self.inscripcion_1.id)
+        self.assertEqual(resp.data[0]["correo"], "laura@ufps.edu.co")
+        self.assertEqual(resp.data[0]["programa"], "Ingeniería de Sistemas")
+        self.assertFalse(resp.data[0]["asistio"])
+        self.assertIn("fecha_inscripcion", resp.data[0])
+
+    def test_listar_inscritos_evento_inexistente_404(self):
+        resp = self.client.get(
+            "/api/eventos/99999/inscritos/",
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_marcar_asistencia_exito_y_repetida_400(self):
+        url = f"/api/inscripciones/{self.inscripcion_1.id}/marcar-asistencia/"
+
+        resp_ok = self.client.post(url, HTTP_HOST="localhost")
+        self.assertEqual(resp_ok.status_code, status.HTTP_200_OK)
+        self.assertTrue(resp_ok.data["asistio"])
+        self.inscripcion_1.refresh_from_db()
+        self.assertTrue(self.inscripcion_1.asistio)
+
+        resp_repetida = self.client.post(url, HTTP_HOST="localhost")
+        self.assertEqual(resp_repetida.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            resp_repetida.data,
+            {"detail": "La asistencia ya estaba marcada."},
+        )
+
+    def test_borrado_protegido_409_y_borrado_libre_204(self):
+        resp_evento = self.client.delete(
+            f"/api/eventos/{self.evento.id}/",
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(resp_evento.status_code, status.HTTP_409_CONFLICT)
+        self.assertIn("inscripciones asociadas", resp_evento.data["detail"])
+
+        resp_asistente = self.client.delete(
+            f"/api/asistentes/{self.asistente_1.id}/",
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(resp_asistente.status_code, status.HTTP_409_CONFLICT)
+        self.assertIn("inscripciones asociadas", resp_asistente.data["detail"])
+
+        # Al borrar las inscripciones asociadas ya se puede eliminar el evento
+        self.inscripcion_1.delete()
+        self.inscripcion_2.delete()
+        resp_ok = self.client.delete(
+            f"/api/eventos/{self.evento.id}/",
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(resp_ok.status_code, status.HTTP_204_NO_CONTENT)
+
