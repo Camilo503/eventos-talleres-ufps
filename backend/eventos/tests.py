@@ -406,3 +406,46 @@ class AutenticacionFirebaseTests(APITestCase):
         self.assertEqual(esquemas["BearerAuth"]["scheme"], "bearer")
 
 
+@override_settings(FIREBASE_PROJECT_ID="eventos-talleres-ufps-956eb")
+class EndpointYoTests(APITestCase):
+    """Pruebas del endpoint GET /api/yo/."""
+
+    def test_yo_sin_token_responde_401(self):
+        resp = self.client.get("/api/yo/", HTTP_HOST="localhost")
+        self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(resp.get("WWW-Authenticate"), "Bearer")
+
+    @patch("eventos.authentication.id_token.verify_firebase_token")
+    def test_yo_con_token_valido_responde_200_con_id_nombre_y_correo(self, mock_verify):
+        mock_verify.return_value = {
+            "sub": "uid-yo-123",
+            "aud": "eventos-talleres-ufps-956eb",
+            "iss": "https://securetoken.google.com/eventos-talleres-ufps-956eb",
+            "email": "estudiante@ufps.edu.co",
+            "email_verified": True,
+            "name": "Pedro Gómez",
+        }
+        resp = self.client.get(
+            "/api/yo/",
+            HTTP_AUTHORIZATION="Bearer token-valido",
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        usuario = User.objects.get(username="uid-yo-123")
+        self.assertEqual(
+            resp.data,
+            {
+                "id": usuario.id,
+                "nombre": "Pedro Gómez",
+                "correo": "estudiante@ufps.edu.co",
+            },
+        )
+
+    def test_esquema_openapi_documenta_endpoint_yo(self):
+        resp = self.client.get("/api/schema/?format=json", HTTP_HOST="localhost")
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        paths = resp.json().get("paths", {})
+        self.assertIn("/api/yo/", paths)
+        self.assertIn("get", paths["/api/yo/"])
+
+
