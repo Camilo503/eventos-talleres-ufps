@@ -234,19 +234,35 @@ class AccionesYBorradoProtegidoTests(APITestCase):
         )
 
     def test_listar_inscritos_evento_sin_paginar_y_ordenado(self):
-        resp = self.client.get(
-            f"/api/eventos/{self.evento.id}/inscritos/",
-            HTTP_HOST="localhost",
+        asistente_3 = Asistente.objects.create(
+            nombre="Sofía Castro",
+            correo="sofia.castro@ufps.edu.co",
+            programa="Ingeniería Civil",
+            creado_por=None,
         )
+        inscripcion_3 = Inscripcion.objects.create(
+            evento=self.evento,
+            asistente=asistente_3,
+            creado_por=None,
+        )
+
+        with self.assertNumQueries(2):
+            resp = self.client.get(
+                f"/api/eventos/{self.evento.id}/inscritos/",
+                HTTP_HOST="localhost",
+            )
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
         self.assertIsInstance(resp.data, list)
-        self.assertEqual(len(resp.data), 2)
+        self.assertEqual(len(resp.data), 3)
         self.assertEqual(resp.data[0]["id"], self.asistente_1.id)
         self.assertEqual(resp.data[0]["inscripcion_id"], self.inscripcion_1.id)
         self.assertEqual(resp.data[0]["correo"], "laura@ufps.edu.co")
         self.assertEqual(resp.data[0]["programa"], "Ingeniería de Sistemas")
         self.assertFalse(resp.data[0]["asistio"])
         self.assertIn("fecha_inscripcion", resp.data[0])
+        self.assertEqual(resp.data[0]["creado_por"], self.usuario.id)
+        self.assertEqual(resp.data[2]["inscripcion_id"], inscripcion_3.id)
+        self.assertIsNone(resp.data[2]["creado_por"])
 
     def test_listar_inscritos_evento_inexistente_404(self):
         resp = self.client.get(
