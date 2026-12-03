@@ -33,8 +33,7 @@ class EventoViewSet(BorradoProtegidoMixin, viewsets.ModelViewSet):
     )
 
     def perform_create(self, serializer):
-        # Estudiante 2: aquí se asigna creado_por desde el token.
-        serializer.save()
+        serializer.save(creado_por=self.request.user)
 
     @extend_schema(
         summary="Listar asistentes inscritos en el evento",
@@ -61,8 +60,7 @@ class AsistenteViewSet(BorradoProtegidoMixin, viewsets.ModelViewSet):
     )
 
     def perform_create(self, serializer):
-        # Estudiante 2: aquí se asigna creado_por desde el token.
-        serializer.save()
+        serializer.save(creado_por=self.request.user)
 
 
 class InscripcionViewSet(BorradoProtegidoMixin, viewsets.ModelViewSet):
@@ -75,8 +73,7 @@ class InscripcionViewSet(BorradoProtegidoMixin, viewsets.ModelViewSet):
     filterset_fields = ["evento", "asistente", "asistio"]
 
     def perform_create(self, serializer):
-        # Estudiante 2: aquí se asigna creado_por desde el token.
-        serializer.save()
+        serializer.save(creado_por=self.request.user)
 
     @extend_schema(
         summary="Marcar asistencia de una inscripción",

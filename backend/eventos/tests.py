@@ -52,6 +52,7 @@ class ValidacionesSerializadoresTests(APITestCase):
     def _post_vista(self, serializer_cls, datos):
         vista = generics.CreateAPIView.as_view(
             serializer_class=serializer_cls,
+            authentication_classes=[],
             permission_classes=[AllowAny],
         )
         req = self.factory.post("/api/test/", datos, format="json")
@@ -198,30 +199,38 @@ class AccionesYBorradoProtegidoTests(APITestCase):
 
     def setUp(self):
         ahora = timezone.now()
+        self.usuario = User.objects.create_user(username="uid-acciones")
+        self.usuario.set_unusable_password()
+        self.usuario.save(update_fields=["password"])
         self.evento = Evento.objects.create(
             nombre="Taller de APIs",
             descripcion="DRF y Swagger",
             fecha=ahora + timedelta(days=5),
             lugar="Auditorio UFPS",
             cupo=5,
+            creado_por=self.usuario,
         )
         self.asistente_1 = Asistente.objects.create(
             nombre="Laura Díaz",
             correo="laura@ufps.edu.co",
             programa="Ingeniería de Sistemas",
+            creado_por=self.usuario,
         )
         self.asistente_2 = Asistente.objects.create(
             nombre="Pedro Mora",
             correo="pedro@ufps.edu.co",
             programa="Ingeniería Industrial",
+            creado_por=self.usuario,
         )
         self.inscripcion_1 = Inscripcion.objects.create(
             evento=self.evento,
             asistente=self.asistente_1,
+            creado_por=self.usuario,
         )
         self.inscripcion_2 = Inscripcion.objects.create(
             evento=self.evento,
             asistente=self.asistente_2,
+            creado_por=self.usuario,
         )
 
     def test_listar_inscritos_evento_sin_paginar_y_ordenado(self):
@@ -247,6 +256,7 @@ class AccionesYBorradoProtegidoTests(APITestCase):
         self.assertEqual(resp.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_marcar_asistencia_exito_y_repetida_400(self):
+        self.client.force_authenticate(user=self.usuario)
         url = f"/api/inscripciones/{self.inscripcion_1.id}/marcar-asistencia/"
 
         resp_ok = self.client.post(url, HTTP_HOST="localhost")
@@ -263,6 +273,7 @@ class AccionesYBorradoProtegidoTests(APITestCase):
         )
 
     def test_borrado_protegido_409_y_borrado_libre_204(self):
+        self.client.force_authenticate(user=self.usuario)
         resp_evento = self.client.delete(
             f"/api/eventos/{self.evento.id}/",
             HTTP_HOST="localhost",
@@ -447,5 +458,286 @@ class EndpointYoTests(APITestCase):
         paths = resp.json().get("paths", {})
         self.assertIn("/api/yo/", paths)
         self.assertIn("get", paths["/api/yo/"])
+
+
+class PermisosYCreadoPorTests(APITestCase):
+    """Pruebas de la matriz de permisos (401/403/200/201/204/409) y creado_por."""
+
+    def setUp(self):
+        self.ahora = timezone.now()
+        self.dueno = User.objects.create_user(
+            username="uid-dueno",
+            email="dueno@ufps.edu.co",
+            first_name="Laura",
+            last_name="Díaz",
+        )
+        self.dueno.set_unusable_password()
+        self.dueno.save(update_fields=["password"])
+
+        self.otro = User.objects.create_user(
+            username="uid-otro",
+            email="otro@ufps.edu.co",
+            first_name="Carlos",
+            last_name="Pérez",
+        )
+        self.otro.set_unusable_password()
+        self.otro.save(update_fields=["password"])
+
+        self.evento = Evento.objects.create(
+            nombre="Taller propio",
+            descripcion="Descripción",
+            fecha=self.ahora + timedelta(days=5),
+            lugar="Auditorio UFPS",
+            cupo=10,
+            creado_por=self.dueno,
+        )
+        self.asistente = Asistente.objects.create(
+            nombre="Sofía León",
+            correo="sofia@ufps.edu.co",
+            programa="Ingeniería de Sistemas",
+            creado_por=self.dueno,
+        )
+        self.inscripcion = Inscripcion.objects.create(
+            evento=self.evento,
+            asistente=self.asistente,
+            creado_por=self.dueno,
+        )
+        self.evento_sin_creador = Evento.objects.create(
+            nombre="Evento ejemplo",
+            fecha=self.ahora + timedelta(days=8),
+            lugar="Sala 2",
+            cupo=20,
+            creado_por=None,
+        )
+
+    def test_lecturas_publicas_sin_sesion_200(self):
+        for ruta in (
+            "/api/eventos/",
+            f"/api/eventos/{self.evento.id}/",
+            f"/api/eventos/{self.evento.id}/inscritos/",
+            "/api/asistentes/",
+            "/api/inscripciones/",
+        ):
+            resp = self.client.get(ruta, HTTP_HOST="localhost")
+            self.assertEqual(resp.status_code, status.HTTP_200_OK, ruta)
+
+    def test_escrituras_y_accion_post_sin_sesion_responden_401(self):
+        r_post = self.client.post(
+            "/api/eventos/",
+            {
+                "nombre": "Nuevo",
+                "fecha": (self.ahora + timedelta(days=3)).isoformat(),
+                "lugar": "Aula 1",
+                "cupo": 5,
+            },
+            format="json",
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(r_post.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        r_patch = self.client.patch(
+            f"/api/eventos/{self.evento.id}/",
+            {"nombre": "Editado"},
+            format="json",
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(r_patch.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        r_delete = self.client.delete(
+            f"/api/eventos/{self.evento.id}/",
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(r_delete.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        r_accion = self.client.post(
+            f"/api/inscripciones/{self.inscripcion.id}/marcar-asistencia/",
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(r_accion.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_creado_por_se_asigna_del_usuario_y_no_acepta_suplantacion_en_cuerpo(self):
+        self.client.force_authenticate(user=self.dueno)
+
+        resp_ev = self.client.post(
+            "/api/eventos/",
+            {
+                "nombre": "Taller Python",
+                "fecha": (self.ahora + timedelta(days=4)).isoformat(),
+                "lugar": "Lab 1",
+                "cupo": 15,
+                "creado_por": self.otro.id,
+            },
+            format="json",
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(resp_ev.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(resp_ev.data["creado_por"], self.dueno.id)
+
+        resp_as = self.client.post(
+            "/api/asistentes/",
+            {
+                "nombre": "Juan Ortiz",
+                "correo": "juan.ortiz@ufps.edu.co",
+                "programa": "Ingeniería Civil",
+                "creado_por": self.otro.id,
+            },
+            format="json",
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(resp_as.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(resp_as.data["creado_por"], self.dueno.id)
+
+        resp_ins = self.client.post(
+            "/api/inscripciones/",
+            {
+                "evento": resp_ev.data["id"],
+                "asistente": resp_as.data["id"],
+                "creado_por": self.otro.id,
+            },
+            format="json",
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(resp_ins.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(resp_ins.data["creado_por"], self.dueno.id)
+
+        # PUT y PATCH tampoco permiten cambiar creado_por
+        resp_patch = self.client.patch(
+            f"/api/eventos/{resp_ev.data['id']}/",
+            {"lugar": "Lab 2", "creado_por": self.otro.id},
+            format="json",
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(resp_patch.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp_patch.data["creado_por"], self.dueno.id)
+
+        resp_put = self.client.put(
+            f"/api/eventos/{resp_ev.data['id']}/",
+            {
+                "nombre": "Taller Python 2",
+                "descripcion": "",
+                "fecha": (self.ahora + timedelta(days=4)).isoformat(),
+                "lugar": "Lab 3",
+                "cupo": 15,
+                "creado_por": self.otro.id,
+            },
+            format="json",
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(resp_put.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp_put.data["creado_por"], self.dueno.id)
+
+    def test_con_sesion_registro_ajeno_responde_403(self):
+        self.client.force_authenticate(user=self.otro)
+
+        self.assertEqual(
+            self.client.get(
+                f"/api/eventos/{self.evento.id}/", HTTP_HOST="localhost"
+            ).status_code,
+            status.HTTP_200_OK,
+        )
+        self.assertEqual(
+            self.client.patch(
+                f"/api/eventos/{self.evento.id}/",
+                {"nombre": "Secuestrado"},
+                format="json",
+                HTTP_HOST="localhost",
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            self.client.delete(
+                f"/api/eventos/{self.evento.id}/", HTTP_HOST="localhost"
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            self.client.patch(
+                f"/api/asistentes/{self.asistente.id}/",
+                {"programa": "Otro"},
+                format="json",
+                HTTP_HOST="localhost",
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            self.client.delete(
+                f"/api/inscripciones/{self.inscripcion.id}/", HTTP_HOST="localhost"
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            self.client.post(
+                f"/api/inscripciones/{self.inscripcion.id}/marcar-asistencia/",
+                HTTP_HOST="localhost",
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_marcar_asistencia_exige_creador_de_la_inscripcion(self):
+        # Inscripción creada por self.otro sobre un evento cuyo dueño es self.dueno
+        inscripcion_ajena = Inscripcion.objects.create(
+            evento=self.evento_sin_creador,
+            asistente=self.asistente,
+            creado_por=self.otro,
+        )
+
+        # El dueño del evento NO puede marcar asistencia de una inscripción creada por otro
+        inscripcion_de_otro_en_mi_evento = Inscripcion.objects.create(
+            evento=self.evento,
+            asistente=Asistente.objects.create(
+                nombre="Mateo Silva",
+                correo="mateo@ufps.edu.co",
+                programa="Ingeniería Mecánica",
+                creado_por=self.otro,
+            ),
+            creado_por=self.otro,
+        )
+        self.client.force_authenticate(user=self.dueno)
+        resp_dueno_evento = self.client.post(
+            f"/api/inscripciones/{inscripcion_de_otro_en_mi_evento.id}/marcar-asistencia/",
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(resp_dueno_evento.status_code, status.HTTP_403_FORBIDDEN)
+
+        # El creador de la inscripción SÍ puede marcar asistencia -> 200
+        self.client.force_authenticate(user=self.otro)
+        resp_ok = self.client.post(
+            f"/api/inscripciones/{inscripcion_ajena.id}/marcar-asistencia/",
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(resp_ok.status_code, status.HTTP_200_OK)
+        self.assertTrue(resp_ok.data["asistio"])
+
+    def test_registro_sin_creador_no_lo_modifica_nadie_por_api(self):
+        self.client.force_authenticate(user=self.dueno)
+        resp_patch = self.client.patch(
+            f"/api/eventos/{self.evento_sin_creador.id}/",
+            {"nombre": "Modificado"},
+            format="json",
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(resp_patch.status_code, status.HTTP_403_FORBIDDEN)
+
+        resp_del = self.client.delete(
+            f"/api/eventos/{self.evento_sin_creador.id}/",
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(resp_del.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_dueno_mantiene_409_si_tiene_inscripciones_y_204_si_no(self):
+        self.client.force_authenticate(user=self.dueno)
+        resp_409 = self.client.delete(
+            f"/api/eventos/{self.evento.id}/", HTTP_HOST="localhost"
+        )
+        self.assertEqual(resp_409.status_code, status.HTTP_409_CONFLICT)
+
+        # Borra sus inscripciones primero, luego su evento -> 204
+        for ins in Inscripcion.objects.filter(evento=self.evento):
+            ins.delete()
+        resp_204 = self.client.delete(
+            f"/api/eventos/{self.evento.id}/", HTTP_HOST="localhost"
+        )
+        self.assertEqual(resp_204.status_code, status.HTTP_204_NO_CONTENT)
+
 
 
