@@ -193,6 +193,7 @@ REST_FRAMEWORK = {
 }
 
 SPECTACULAR_SETTINGS = {
-    "TITLE": "API del grupo",  # cámbialo por el nombre de tu proyecto
+    "TITLE": "Eventos y Talleres UFPS",
+    "DESCRIPTION": "API REST para la gestión de eventos académicos con cupo limitado, asistentes e inscripciones.",
     "VERSION": "1.0.0",
 }
