@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Obtener token de Firebase (uso local)</title>
+  <style>
+    :root {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      color: #1f2937;
+      background: #f3f4f6;
+    }
+    body {
+      margin: 0;
+      padding: 2rem 1rem;
+    }
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 10px;
+      padding: 1.5rem;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+    }
+    h1 {
+      margin-top: 0;
+      font-size: 1.35rem;
+    }
+    p.aviso {
+      background: #eff6ff;
+      border-left: 4px solid #2563eb;
+      padding: 0.75rem 1rem;
+      border-radius: 4px;
+      font-size: 0.92rem;
+    }
+    label {
+      display: block;
+      font-weight: 600;
+      margin: 1rem 0 0.4rem;
+    }
+    textarea {
+      width: 100%;
+      box-sizing: border-box;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.85rem;
+      padding: 0.75rem;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      resize: vertical;
+    }
+    .acciones {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      margin-top: 0.9rem;
+    }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 6px;
+      padding: 0.65rem 1rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+    button.primario {
+      background: #1d4ed8;
+      color: #ffffff;
+    }
+    button.secundario {
+      background: #e5e7eb;
+      color: #111827;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .estado {
+      margin-top: 0.85rem;
+      font-size: 0.92rem;
+    }
+    .error {
+      color: #b91c1c;
+    }
+    .ok {
+      color: #047857;
+    }
+    .resultado {
+      margin-top: 1.25rem;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Obtener ID Token de Firebase (Google)</h1>
+    <p class="aviso">
+      Esta herramienta corre solo en tu navegador y <strong>no guarda nada</strong>
+      (ni la configuración ni el token). El token dura cerca de 1 hora. Para obtener
+      el token de un segundo integrante, usa otro perfil del navegador o una ventana de incógnito.
+    </p>
+
+    <label for="configInput">Pega aquí tu <code>firebaseConfig</code> (JSON o fragmento de consola):</label>
+    <textarea
+      id="configInput"
+      rows="9"
+      placeholder='{
+  "apiKey": "...",
+  "authDomain": "...",
+  "projectId": "..."
+}'
+      autocomplete="off"
+      spellcheck="false"
+    ></textarea>
+
+    <div class="acciones">
+      <button id="btnLogin" class="primario" type="button">Entrar con Google</button>
+      <button id="btnLimpiar" class="secundario" type="button">Limpiar todo</button>
+    </div>
+
+    <div id="estado" class="estado" role="status"></div>
+
+    <section id="resultado" class="resultado">
+      <label for="tokenOutput">ID Token (Bearer):</label>
+      <textarea id="tokenOutput" rows="6" readonly spellcheck="false"></textarea>
+      <div class="acciones">
+        <button id="btnCopiar" class="primario" type="button">Copiar token</button>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { deleteApp, initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      inMemoryPersistence,
+      setPersistence,
+      signInWithPopup,
+      signOut,
+    } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+
+    const configInput = document.getElementById("configInput");
+    const btnLogin = document.getElementById("btnLogin");
+    const btnLimpiar = document.getElementById("btnLimpiar");
+    const btnCopiar = document.getElementById("btnCopiar");
+    const estado = document.getElementById("estado");
+    const resultado = document.getElementById("resultado");
+    const tokenOutput = document.getElementById("tokenOutput");
+
+    let appActual = null;
+
+    function mostrarEstado(texto, tipo) {
+      estado.textContent = texto;
+      estado.className = `estado ${tipo || ""}`;
+    }
+
+    function parsearFirebaseConfig(texto) {
+      const inicio = texto.indexOf("{");
+      const fin = texto.lastIndexOf("}");
+      if (inicio === -1 || fin === -1 || fin <= inicio) {
+        throw new Error("Pega el objeto { ... } completo de firebaseConfig.");
+      }
+      let limpio = texto.slice(inicio, fin + 1);
+      // Permite pegar el snippet JS directo de Firebase Console
+      limpio = limpio.replace(/^\s*\/\/.*$/gm, "");
+      limpio = limpio.replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":');
+      limpio = limpio.replace(/:\s*'([^']*)'/g, ': "$1"');
+      limpio = limpio.replace(/,\s*}/g, "}");
+
+      const config = JSON.parse(limpio);
+      if (!config.apiKey || !config.authDomain || !config.projectId) {
+        throw new Error("El config debe incluir apiKey, authDomain y projectId.");
+      }
+      return config;
+    }
+
+    btnLogin.addEventListener("click", async () => {
+      resultado.style.display = "none";
+      tokenOutput.value = "";
+
+      let config;
+      try {
+        config = parsearFirebaseConfig(configInput.value);
+      } catch (err) {
+        mostrarEstado(`Configuración inválida: ${err.message}`, "error");
+        return;
+      }
+
+      btnLogin.disabled = true;
+      mostrarEstado("Abriendo ventana de Google...", "");
+
+      try {
+        if (appActual) {
+          await deleteApp(appActual);
+          appActual = null;
+        }
+
+        appActual = initializeApp(config, "herramienta-token-temporal");
+        const auth = getAuth(appActual);
+        // Sin persistencia en IndexedDB/localStorage
+        await setPersistence(auth, inMemoryPersistence);
+
+        const proveedor = new GoogleAuthProvider();
+        proveedor.setCustomParameters({ prompt: "select_account" });
+
+        const credencial = await signInWithPopup(auth, proveedor);
+        const token = await credencial.user.getIdToken(true);
+
+        tokenOutput.value = token;
+        resultado.style.display = "block";
+        mostrarEstado(
+          `Sesión iniciada como ${credencial.user.email || credencial.user.uid}.`,
+          "ok"
+        );
+
+        await signOut(auth);
+      } catch (err) {
+        mostrarEstado(`No se pudo iniciar sesión: ${err.message}`, "error");
+      } finally {
+        btnLogin.disabled = false;
+      }
+    });
+
+    btnCopiar.addEventListener("click", async () => {
+      if (!tokenOutput.value) return;
+      try {
+        await navigator.clipboard.writeText(tokenOutput.value);
+        mostrarEstado("Token copiado al portapapeles.", "ok");
+      } catch {
+        tokenOutput.select();
+        document.execCommand("copy");
+        mostrarEstado("Token seleccionado y copiado.", "ok");
+      }
+    });
+
+    btnLimpiar.addEventListener("click", async () => {
+      configInput.value = "";
+      tokenOutput.value = "";
+      resultado.style.display = "none";
+      mostrarEstado("", "");
+      if (appActual) {
+        await deleteApp(appActual);
+        appActual = null;
+      }
+    });
+  </script>
+</body>
+</html>
