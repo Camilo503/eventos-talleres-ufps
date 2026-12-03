@@ -136,4 +136,7 @@ class InscritoEventoSerializer(serializers.Serializer):
     inscripcion_id = serializers.IntegerField(source="id", read_only=True)
     asistio = serializers.BooleanField(read_only=True)
     fecha_inscripcion = serializers.DateTimeField(read_only=True)
+    creado_por = serializers.IntegerField(
+        source="creado_por_id", read_only=True, allow_null=True
+    )
 

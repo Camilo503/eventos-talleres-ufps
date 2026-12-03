@@ -42,9 +42,9 @@ class EventoViewSet(BorradoProtegidoMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=["get"], url_path="inscritos")
     def inscritos(self, request, pk=None):
         evento = self.get_object()
-        inscripciones = evento.inscripciones.select_related("asistente").order_by(
-            "fecha_inscripcion"
-        )
+        inscripciones = evento.inscripciones.select_related(
+            "asistente", "creado_por"
+        ).order_by("fecha_inscripcion")
         serializer = InscritoEventoSerializer(inscripciones, many=True)
         return Response(serializer.data)
 
