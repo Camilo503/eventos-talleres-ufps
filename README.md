@@ -4,9 +4,9 @@ Monorepo del proyecto de Programación Web (UFPS · Grupo 3 · Variante C): API 
 
 ## URLs públicas
 
-- **Backend API (Render):** _Pendiente_
-- **Documentación Swagger:** _Pendiente_ (`/api/docs/`)
-- **Frontend (Vercel):** _Pendiente_
+- **Backend API (Render):** https://api-drf-atza.onrender.com/api/
+- **Documentación Swagger:** https://api-drf-atza.onrender.com/api/docs/
+- **Frontend (Vercel):** https://frontend-beta-five-20.vercel.app
 
 ## Estructura del repositorio
 
