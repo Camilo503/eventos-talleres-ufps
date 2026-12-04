@@ -1,12 +1,19 @@
 import { Link } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import { formatearFechaBogota } from "../utils/fechas";
 
 /**
  * Tarjeta responsiva para mostrar un evento en la lista pública.
+ * Lee el usuario desde AuthContext (sin recibirlo por props).
  */
-export default function TarjetaEvento({ evento }) {
+export default function TarjetaEvento({ evento, alBorrar, borrando = false }) {
+  const { yo } = useAuth();
+
   const sinCupos = evento.cupos_disponibles === 0;
   const creador = evento.creado_por_nombre || "Sin creador (dato de ejemplo)";
+  const esPropio = Boolean(
+    yo && evento.creado_por !== null && evento.creado_por === yo.id
+  );
 
   return (
     <article className="evento-tarjeta">
@@ -43,9 +50,34 @@ export default function TarjetaEvento({ evento }) {
       </dl>
 
       <div className="evento-acciones">
-        <Link to={`/eventos/${evento.id}`} className="boton-primario">
+        <Link to={`/eventos/${evento.id}`} className="boton-primario boton-chico">
           Ver detalle
         </Link>
+
+        {esPropio ? (
+          <>
+            <Link
+              to={`/eventos/${evento.id}/editar`}
+              className="boton-secundario boton-chico"
+            >
+              Editar
+            </Link>
+            <button
+              type="button"
+              className="boton-peligro boton-chico"
+              onClick={() => alBorrar?.(evento)}
+              disabled={borrando}
+            >
+              {borrando ? "Borrando…" : "Borrar"}
+            </button>
+          </>
+        ) : (
+          <span className="etiqueta-sutil etiqueta-dueno">
+            {evento.creado_por === null
+              ? "Dato de ejemplo"
+              : "Creado por otra persona"}
+          </span>
+        )}
       </div>
     </article>
   );
