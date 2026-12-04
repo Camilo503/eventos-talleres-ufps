@@ -56,4 +56,9 @@ Criterios de la clase (Autenticación y permisos) aplicados a este proyecto:
 
 ## Diseño del frontend
 
-Pendiente: el Estudiante 3 anota aquí la tipografía, el color de acento y la escala de espaciado para que todas las páginas salgan iguales.
+Definido en `frontend/index.html` y `frontend/src/styles.css`:
+
+- **Tipografía:** `Inter` (Google Fonts, pesos 400, 500, 600 y 700), con respaldo `system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif` e interlineado base `1.5`. Títulos principales `1.5rem`–`1.65rem`, subtítulos `1rem`–`1.1rem`, controles/cuerpo `0.9rem`–`0.95rem`, etiquetas/insignias `0.78rem`–`0.88rem`.
+- **Paleta y color de acento (`:root`):** acento `--color-acento: #b91c1c` (hover `--color-acento-oscuro: #991b1b`, fondo suave `--color-acento-suave: #fef2f2`), fondo `--color-fondo: #f8fafc`, superficies `--color-superficie: #ffffff`, bordes `--color-borde: #e2e8f0`, texto `--color-texto: #0f172a` y secundario `--color-texto-secundario: #475569`. Avisos e insignias de estado usan verde (`#ecfdf5` / `#065f46`), rojo (`#fef2f2` / `#991b1b` o `#b91c1c`), ámbar (`#fffbeb` / `#92400e`) y gris (`#f1f5f9` / `#475569`).
+- **Radio y foco:** `--radio: 8px` en tarjetas, campos y botones (`999px` en insignias, `50%` en avatares y spinner); foco visible con `outline: 2px solid var(--color-acento)` y `outline-offset: 2px`.
+- **Espaciado y diseño responsivo:** sin variables CSS de espaciado; se aplican valores directos en `rem`. Contenedor centrado de `max-width: 1040px` (`padding: 1.5rem 1rem 2.5rem` en el contenido principal y `0.875rem 1rem` en la barra superior), tarjetas con `padding: 1.5rem` (`1.25rem` en tarjetas de evento y panel de filtros), separaciones habituales `gap: 1.25rem` (bloques de página y detalle), `1rem` (rejilla de eventos, formularios y paginación), `0.75rem`–`0.9rem` (navegación, acciones y filtros) y `0.35rem`–`0.5rem` (campos y metadatos); botones `0.5rem 0.95rem` (chicos `0.35rem 0.7rem`) e inputs `0.5rem 0.65rem`. Anchos máximos específicos: `480px` en login y `720px` en formularios. Responsividad con `flex-wrap`, rejillas `auto-fit`/`auto-fill` y tabla con `overflow-x: auto`.
