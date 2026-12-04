@@ -2,6 +2,7 @@ import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 import Layout from "./components/Layout";
 import InicioPage from "./pages/InicioPage";
 import DetalleEventoPage from "./pages/DetalleEventoPage";
+import InscritosEventoPage from "./pages/InscritosEventoPage";
 import LoginPage from "./pages/LoginPage";
 
 function NoEncontradaPage() {
@@ -23,6 +24,7 @@ export default function App() {
         <Route element={<Layout />}>
           <Route path="/" element={<InicioPage />} />
           <Route path="/eventos/:id" element={<DetalleEventoPage />} />
+          <Route path="/eventos/:id/inscritos" element={<InscritosEventoPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="*" element={<NoEncontradaPage />} />
         </Route>
