@@ -1,9 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
-import {
-  marcarAsistencia,
-  obtenerCreadoresDeInscripciones,
-} from "../api/inscripciones";
+import { marcarAsistencia } from "../api/inscripciones";
 import Cargando from "../components/Cargando";
 import ErrorRed from "../components/ErrorRed";
 import SinResultados from "../components/SinResultados";
@@ -31,8 +28,6 @@ export default function InscritosEventoPage() {
   } = useApi(`/eventos/${id}/inscritos/`);
 
   const [inscritos, setInscritos] = useState([]);
-  const [mapaCreadores, setMapaCreadores] = useState(new Map());
-  const [cargandoCreadores, setCargandoCreadores] = useState(false);
   const [enviandoIds, setEnviandoIds] = useState({});
   const [aviso, setAviso] = useState(null);
 
@@ -41,55 +36,6 @@ export default function InscritosEventoPage() {
       setInscritos(inscritosApi);
     }
   }, [inscritosApi]);
-
-  // Carga el mapa de creado_por (Solución B) solo si el usuario tiene sesión
-  // y la respuesta de inscritos todavía no incluye creado_por.
-  useEffect(() => {
-    if (!usuario || !Array.isArray(inscritosApi) || inscritosApi.length === 0) {
-      setMapaCreadores(new Map());
-      setCargandoCreadores(false);
-      return undefined;
-    }
-
-    const yaTraeCreador = Object.prototype.hasOwnProperty.call(
-      inscritosApi[0],
-      "creado_por"
-    );
-    if (yaTraeCreador) {
-      setCargandoCreadores(false);
-      return undefined;
-    }
-
-    const controlador = new AbortController();
-    let cancelado = false;
-    setCargandoCreadores(true);
-
-    obtenerCreadoresDeInscripciones(id, { signal: controlador.signal })
-      .then((mapa) => {
-        if (!cancelado) {
-          setMapaCreadores(mapa);
-          setCargandoCreadores(false);
-        }
-      })
-      .catch((err) => {
-        if (!cancelado && err?.name !== "AbortError") {
-          setMapaCreadores(new Map());
-          setCargandoCreadores(false);
-        }
-      });
-
-    return () => {
-      cancelado = true;
-      controlador.abort();
-    };
-  }, [id, usuario, inscritosApi]);
-
-  function obtenerCreador(fila) {
-    if (Object.prototype.hasOwnProperty.call(fila, "creado_por")) {
-      return fila.creado_por;
-    }
-    return mapaCreadores.get(fila.inscripcion_id) ?? null;
-  }
 
   async function manejarMarcarAsistencia(fila) {
     const inscripcionId = fila.inscripcion_id;
@@ -250,8 +196,11 @@ export default function InscritosEventoPage() {
               </thead>
               <tbody>
                 {inscritos.map((fila) => {
-                  const creadorId = obtenerCreador(fila);
-                  const esPropia = Boolean(yo && creadorId === yo.id);
+                  // GET /api/eventos/{id}/inscritos/ devuelve creado_por directamente.
+                  const creadorId = fila.creado_por ?? null;
+                  const esPropia = Boolean(
+                    yo && creadorId !== null && creadorId === yo.id
+                  );
                   const estaEnviando = Boolean(enviandoIds[fila.inscripcion_id]);
 
                   return (
@@ -282,8 +231,6 @@ export default function InscritosEventoPage() {
                           >
                             Entra para marcar asistencia
                           </Link>
-                        ) : cargandoCreadores ? (
-                          <span className="etiqueta-sutil">Verificando…</span>
                         ) : esPropia ? (
                           <button
                             type="button"
