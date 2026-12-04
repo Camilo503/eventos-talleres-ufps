@@ -621,3 +621,63 @@ textarea:focus-visible {
   flex-wrap: wrap;
   padding-top: 0.5rem;
 }
+
+.aviso-exito {
+  background-color: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+}
+
+.tabla-contenedor {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 1.25rem;
+}
+
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.tabla th,
+.tabla td {
+  text-align: left;
+  padding: 0.75rem 0.65rem;
+  border-bottom: 1px solid var(--color-borde);
+  vertical-align: middle;
+}
+
+.tabla th {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--color-texto-secundario);
+  background-color: var(--color-fondo);
+  white-space: nowrap;
+}
+
+.celda-fuerte {
+  font-weight: 600;
+  color: var(--color-texto);
+}
+
+.insignia-pendiente {
+  background-color: #f1f5f9;
+  color: #475569;
+}
+
+.etiqueta-sutil {
+  font-size: 0.83rem;
+  color: var(--color-texto-secundario);
+}
+
+.enlace-sutil {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.boton-chico {
+  padding: 0.35rem 0.7rem;
+  font-size: 0.84rem;
+}
