@@ -681,3 +681,35 @@ textarea:focus-visible {
   padding: 0.35rem 0.7rem;
   font-size: 0.84rem;
 }
+
+.boton-peligro {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #ffffff;
+  color: var(--color-acento);
+  border: 1px solid #fca5a5;
+  border-radius: var(--radio);
+  padding: 0.5rem 0.95rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.boton-peligro:hover {
+  background-color: var(--color-acento-suave);
+  border-color: var(--color-acento);
+}
+
+.boton-peligro:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.etiqueta-dueno {
+  align-self: center;
+  padding: 0.25rem 0.5rem;
+  background-color: var(--color-fondo);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+}
