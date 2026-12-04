@@ -1,0 +1,7 @@
+name: Render
+variables:
+  - name: base
+    value: https://api-drf-atza.onrender.com
+  - secret: true
+    name: token
+    description: ""

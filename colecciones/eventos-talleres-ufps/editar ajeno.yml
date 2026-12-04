@@ -1,0 +1,21 @@
+info:
+  name: editar ajeno
+  type: http
+  seq: 5
+
+http:
+  method: PATCH
+  url: "{{base}}/api/eventos/8/"
+  body:
+    type: json
+    data: ""
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

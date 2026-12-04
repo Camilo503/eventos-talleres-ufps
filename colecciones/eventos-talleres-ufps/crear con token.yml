@@ -1,0 +1,21 @@
+info:
+  name: crear con token
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{base}}/api/eventos/"
+  body:
+    type: json
+    data: '{"nombre": "Taller de prueba", "fecha": "2027-03-15T10:00:00Z", "lugar": "Auditorio", "cupo": 20}'
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
