@@ -418,3 +418,83 @@ textarea:focus-visible {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.miga-volver {
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+
+.detalle-tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.detalle-encabezado {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--color-borde);
+  padding-bottom: 1rem;
+}
+
+.detalle-encabezado h1 {
+  margin: 0 0 0.25rem;
+  font-size: 1.6rem;
+}
+
+.detalle-encabezado p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.detalle-seccion h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1rem;
+  color: var(--color-texto-secundario);
+}
+
+.detalle-descripcion {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.detalle-grid {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.9rem;
+}
+
+.detalle-dato {
+  background-color: var(--color-fondo);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+  padding: 0.85rem 1rem;
+}
+
+.detalle-dato dt {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-texto-secundario);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  margin-bottom: 0.25rem;
+}
+
+.detalle-dato dd {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 500;
+  color: var(--color-texto);
+}
+
+.detalle-acciones {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--color-borde);
+}
