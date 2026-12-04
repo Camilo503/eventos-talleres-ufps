@@ -35,6 +35,14 @@ export default function App() {
                 </RutaProtegida>
               }
             />
+            <Route
+              path="/eventos/:id/editar"
+              element={
+                <RutaProtegida>
+                  <FormularioEventoPage />
+                </RutaProtegida>
+              }
+            />
             <Route path="/eventos/:id" element={<DetalleEventoPage />} />
             <Route
               path="/eventos/:id/inscritos"
