@@ -1,6 +1,6 @@
 # Contrato de la API — Eventos y Talleres UFPS
 
-Documentación de referencia para el **Estudiante 2** (autenticación Firebase, permisos y `/api/yo/`) y el **Estudiante 3** (frontend en React).
+Documentación de referencia de la API para el equipo y el frontend en React. Incluye autenticación con Firebase, permisos por creador y `/api/yo/`.
 
 ## Rutas base y documentación
 
@@ -24,16 +24,30 @@ Todas las listas (`GET` sin detalle) usan `PageNumberPagination` con `PAGE_SIZE 
 }
 ```
 
-## Notas para el Estudiante 2 (autenticación y permisos)
+## Autenticación y permisos
 
-- En esta etapa todos los endpoints están abiertos (sin clases globales de autenticación ni permisos).
-- Los tres modelos incluyen `creado_por` (`ForeignKey` a `AUTH_USER_MODEL`, `null=True`, `blank=True`, `on_delete=PROTECT`). En los serializadores `creado_por` es **de solo lectura** y devuelve el `id` numérico del usuario de Django (o `null`).
-- En `EventoSerializer` también se expone `creado_por_nombre` (nombre completo, `username` si no tiene nombre completo, o `null`).
-- **Importante para el frontend:** `/api/yo/` debe devolver ese mismo `id` del usuario de Django para compararlo con `creado_por`.
-- Los tres ViewSets (`EventoViewSet`, `AsistenteViewSet`, `InscripcionViewSet`) definen `perform_create` con el comentario `# Estudiante 2: aquí se asigna creado_por desde el token.`
-- El borrado protegido (`409`) vive aislado en `backend/eventos/mixins.py` (`BorradoProtegidoMixin`) para evitar conflictos al agregar `permission_classes`.
-- **Pruebas existentes (`backend/eventos/tests.py`):** las pruebas de `AccionesYBorradoProtegidoTests` hacen `POST` y `DELETE` sin sesión; al activar autenticación y permisos globales habrá que ajustarlas con `force_authenticate` y registros con su `creado_por`.
-- **Datos de ejemplo:** los registros cargados con `cargar_datos.py` antes de existir la autenticación quedan con `creado_por` vacío (`null`), por lo que nadie podrá editarlos o borrarlos desde la API (salvo desde `/admin/`); queda a criterio del Estudiante 2 si se recargan con un `TOKEN`.
+**Token.** Las peticiones con sesión llevan `Authorization: Bearer <idToken>` (ID token de Firebase). La API lo verifica en cada petición (firma, vencimiento, audiencia, emisor y correo verificado). No hay endpoint de login ni contraseñas. La primera vez que alguien entra, se crea su usuario de Django a partir del `uid` del token.
+
+- **Sin encabezado `Authorization`:** la petición es anónima y solo puede leer.
+- **Encabezado presente pero token inválido, alterado o vencido:** `401`, incluso en lecturas públicas.
+
+| | Leer | Crear | Editar / borrar | Acción POST |
+|---|---|---|---|---|
+| Sin sesión | 200 | 401 | 401 | 401 |
+| Con sesión, registro ajeno | 200 | 201 | 403 | 403 |
+| Con sesión, registro propio | 200 | 201 | 200 / 204 | 200 |
+
+**`creado_por`.**
+- Los tres modelos lo incluyen (`ForeignKey` a `AUTH_USER_MODEL`, `null=True`, `blank=True`, `on_delete=PROTECT`).
+- Es **de solo lectura**: lo asigna el servidor con el usuario del token y se ignora si el cliente lo envía.
+- Devuelve el `id` numérico del usuario de Django (o `null`). `EventoSerializer` agrega `creado_por_nombre` (nombre completo, `username` si no tiene, o `null`).
+- Ese `id` coincide con el que devuelve `GET /api/yo/`, y el frontend lo compara para saber qué registros son del usuario.
+
+**Quién puede modificar.**
+- Solo quien creó un registro puede editarlo, borrarlo o ejecutarle una acción POST (`marcar-asistencia` exige ser el creador **de la inscripción**).
+- `GET /api/eventos/{id}/inscritos/` es público.
+- **Datos de ejemplo:** los cargados con `cargar_datos.py` antes de existir la autenticación tienen `creado_por = null`; nadie puede editarlos o borrarlos por la API (solo desde `/admin/`).
+- El borrado protegido (`409`) vive en `backend/eventos/mixins.py` (`BorradoProtegidoMixin`) y se mantiene para el dueño del registro.
 
 ---
 
@@ -169,7 +183,7 @@ Devuelve un arreglo JSON **sin paginar** ordenado por `fecha_inscripcion` ascend
 
 ### `POST /api/inscripciones/{id}/marcar-asistencia/`
 
-No requiere cuerpo JSON. Marca `asistio = true` en la inscripción y devuelve el objeto completo de `Inscripcion` con código `200 OK`:
+Requiere sesión y ser el creador de la inscripción. No requiere cuerpo JSON. Marca `asistio = true` en la inscripción y devuelve el objeto completo de `Inscripcion` con código `200 OK`:
 
 ```json
 {
@@ -180,12 +194,13 @@ No requiere cuerpo JSON. Marca `asistio = true` en la inscripción y devuelve el
   "asistente_nombre": "Camila Andrea Torres",
   "fecha_inscripcion": "2026-12-02T21:40:00-05:00",
   "asistio": true,
-  "creado_por": null
+  "creado_por": 3
 }
 ```
 
 - Si la asistencia ya estaba marcada (`asistio == true`): responde `400 Bad Request` con:
   `{"detail": "La asistencia ya estaba marcada."}`
+- Sin sesión: `401`. Con sesión pero sin ser el creador de la inscripción: `403`.
 
 ---
 
@@ -202,6 +217,18 @@ No requiere cuerpo JSON. Marca `asistio = true` en la inscripción y devuelve el
   ```json
   {
     "detail": "La asistencia ya estaba marcada."
+  }
+  ```
+- **No autenticado (`401 Unauthorized`):** sin token en una operación que lo exige, o token inválido, alterado o vencido:
+  ```json
+  {
+    "detail": "Las credenciales de autenticación no se proveyeron."
+  }
+  ```
+- **Sin permiso (`403 Forbidden`):** sesión válida, pero el registro es de otra persona:
+  ```json
+  {
+    "detail": "No tienes permiso para modificar o eliminar un registro de otro usuario."
   }
   ```
 - **Borrado protegido (`409 Conflict` cuando existe `ProtectedError`):**
