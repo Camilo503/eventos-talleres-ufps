@@ -1,0 +1,18 @@
+info:
+  name: marcar asistencia
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{base}}/api/inscripciones/<id>/marcar-asistencia/"
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
